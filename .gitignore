@@ -1,0 +1,33 @@
+# Environment — never commit secrets
+.env
+
+# Generated data — ignore large/reproducible subdirs, not the whole data/ dir
+# (gitignore can't negate files inside an ignored parent directory)
+data/raw/          # 177 PDFs — regenerate with: python -m opsgraph.datagen.generate --seed 42
+data/extracted/    # per-doc JSON + LLM cache — rebuilt by ingest pipeline
+eval/results.json  # eval output — rebuilt by eval harness
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# macOS metadata (resource forks + AppleDouble files)
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+
+# IDE
+.vscode/
+.idea/

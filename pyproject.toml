@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opsgraph"
+version = "0.1.0"
+description = "Operational Intelligence Graph — adaptive agentic-RAG for Procure-to-Pay three-way match reconciliation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # LLM inference (OpenAI-compatible for OpenRouter + Google AI Studio)
+    "openai>=1.30.0,<2.0.0",
+
+    # Graph database
+    "neo4j>=5.20.0,<6.0.0",
+
+    # Embeddings + reranking (local, zero-cost)
+    "sentence-transformers>=3.0.0,<4.0.0",
+
+    # Agent orchestration
+    "langgraph>=0.2.0,<1.0.0",
+    "langchain-core>=0.3.0,<2.0.0",
+    "langchain-openai>=1.0.0,<2.0.0",
+
+    # PDF generation + parsing
+    "reportlab>=4.2.0,<5.0.0",
+    "pymupdf>=1.24.0,<2.0.0",
+
+    # Entity resolution
+    "rapidfuzz>=3.9.0,<4.0.0",
+
+    # Validation
+    "pydantic>=2.7.0,<3.0.0",
+
+    # Config
+    "pyyaml>=6.0.1,<7.0.0",
+    "python-dotenv>=1.0.1,<2.0.0",
+
+    # Demo UI
+    "streamlit>=1.35.0,<2.0.0",
+    "pyvis>=0.3.2,<1.0.0",
+
+    # Utilities
+    "numpy>=1.26.0,<2.0.0",
+    "tqdm>=4.66.0,<5.0.0",
+    "rich>=13.7.0,<14.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0,<9.0.0",
+    "pytest-asyncio>=0.23.0,<1.0.0",
+    "pytest-cov>=5.0.0,<6.0.0",
+    "ruff>=0.4.0,<1.0.0",
+    "mypy>=1.10.0,<2.0.0",
+    "ipykernel>=6.29.0,<7.0.0",
+]
+
+[project.scripts]
+opsgraph-datagen  = "opsgraph.datagen.generate:main"
+opsgraph-ingest   = "opsgraph.ingest.extract:main"
+opsgraph-load     = "opsgraph.graph.load:main"
+opsgraph-eval     = "opsgraph.eval.harness:main"
+opsgraph-app      = "streamlit:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opsgraph"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

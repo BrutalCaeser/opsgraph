@@ -1,0 +1,242 @@
+# OpsGraph Ontology
+# This file is the schema contract. Every extraction prompt carries it.
+# Every loaded triple must conform to it. Neo4j constraints enforce it.
+# Do not change node/edge types without updating schema.py, extract.py, and verify.py.
+
+version: "1.0"
+domain: "procure-to-pay"
+description: >
+  Three-way match reconciliation: Purchase Orders, Goods Receipts, Invoices.
+  Discrepancies are system-generated nodes, never extracted from documents.
+
+# ─────────────────────────────────────────────────────────────
+# NODE TYPES
+# ─────────────────────────────────────────────────────────────
+nodes:
+
+  Vendor:
+    description: "A supplier / vendor who issues purchase orders and invoices."
+    required_properties:
+      vendor_id:
+        type: string
+        description: "Unique identifier (e.g. VND-001). Assigned by the system."
+      canonical_name:
+        type: string
+        description: "Normalized vendor name. Set by entity resolution, not extraction."
+    optional_properties:
+      aliases:
+        type: list[string]
+        description: "All name variants seen across documents (pre-resolution)."
+      address:
+        type: string
+    constraints:
+      - unique: vendor_id
+
+  PurchaseOrder:
+    description: "A purchase order issued to a vendor."
+    required_properties:
+      po_number:
+        type: string
+        description: "Unique PO identifier (e.g. PO-2024-0001)."
+      order_date:
+        type: string
+        format: "YYYY-MM-DD"
+      currency:
+        type: string
+        default: "USD"
+    optional_properties:
+      delivery_date:
+        type: string
+        format: "YYYY-MM-DD"
+      notes:
+        type: string
+    constraints:
+      - unique: po_number
+
+  GoodsReceipt:
+    description: "A goods receipt note (GRN) confirming delivery of items."
+    required_properties:
+      grn_number:
+        type: string
+        description: "Unique GRN identifier (e.g. GRN-2024-0001)."
+      receipt_date:
+        type: string
+        format: "YYYY-MM-DD"
+    optional_properties:
+      warehouse:
+        type: string
+      received_by:
+        type: string
+    constraints:
+      - unique: grn_number
+
+  Invoice:
+    description: "A vendor invoice requesting payment."
+    required_properties:
+      invoice_number:
+        type: string
+        description: "Unique invoice identifier (e.g. INV-2024-0001)."
+      invoice_date:
+        type: string
+        format: "YYYY-MM-DD"
+      currency:
+        type: string
+        default: "USD"
+    optional_properties:
+      due_date:
+        type: string
+        format: "YYYY-MM-DD"
+      payment_terms:
+        type: string
+    constraints:
+      - unique: invoice_number
+
+  Product:
+    description: "A product or service line item."
+    required_properties:
+      sku:
+        type: string
+        description: "Stock-keeping unit code (e.g. SKU-001)."
+      description:
+        type: string
+        description: "Human-readable product description."
+    optional_properties:
+      unit_of_measure:
+        type: string
+        default: "each"
+    constraints:
+      - unique: sku
+
+  LineItem:
+    description: >
+      A reified line item on a document (PO, GRN, or Invoice).
+      Belongs to exactly one parent document and one product.
+      line_id format: <doc_type>-<doc_number>-L<n>  e.g. PO-2024-0001-L1
+    required_properties:
+      line_id:
+        type: string
+        description: "Unique line item identifier."
+      quantity:
+        type: float
+        description: "Number of units."
+      unit_price:
+        type: float
+        description: "Price per unit in document currency."
+      amount:
+        type: float
+        description: "quantity × unit_price. Recomputed on load; extraction value is advisory."
+    optional_properties:
+      notes:
+        type: string
+    constraints:
+      - unique: line_id
+
+  Discrepancy:
+    description: >
+      A financial discrepancy detected by the three-way match engine.
+      SYSTEM-GENERATED: never extracted from source documents.
+      Written by reconcile/three_way_match.py after graph is fully loaded.
+    required_properties:
+      discrepancy_id:
+        type: string
+        description: "Unique identifier (e.g. DISC-0001)."
+      type:
+        type: string
+        enum:
+          - price_mismatch
+          - quantity_mismatch
+          - duplicate_invoice
+          - missing_grn
+          - billed_before_received
+      severity:
+        type: string
+        enum: [low, medium, high, critical]
+      detail:
+        type: string
+        description: "Human-readable explanation of the discrepancy."
+      detected_at:
+        type: string
+        format: "ISO 8601 datetime"
+      amount_at_risk:
+        type: float
+        description: "Dollar amount implicated. 0.0 if not quantifiable."
+    constraints:
+      - unique: discrepancy_id
+
+# ─────────────────────────────────────────────────────────────
+# EDGE TYPES
+# ─────────────────────────────────────────────────────────────
+edges:
+
+  ISSUED:
+    from: Vendor
+    to: PurchaseOrder
+    cardinality: "1:N"
+    description: "A vendor issues a purchase order."
+
+  HAS_LINE:
+    from: [PurchaseOrder, GoodsReceipt, Invoice]
+    to: LineItem
+    cardinality: "1:N"
+    description: "A document (PO, GRN, or Invoice) contains line items."
+
+  FOR_PRODUCT:
+    from: LineItem
+    to: Product
+    cardinality: "N:1"
+    description: "A line item refers to a product/SKU."
+
+  RECEIPT_FOR:
+    from: GoodsReceipt
+    to: PurchaseOrder
+    cardinality: "N:1"
+    description: "A goods receipt documents delivery against a purchase order."
+
+  BILLS:
+    from: Invoice
+    to: PurchaseOrder
+    cardinality: "N:1"
+    description: "An invoice requests payment for a purchase order."
+
+  FLAGGED:
+    from: Invoice
+    to: Discrepancy
+    cardinality: "1:N"
+    description: "An invoice is associated with a detected discrepancy. SYSTEM-GENERATED."
+
+# ─────────────────────────────────────────────────────────────
+# VECTOR INDEX
+# ─────────────────────────────────────────────────────────────
+vector_index:
+  index_name: "opsgraph_embeddings"
+  node_label: "LineItem"  # primary; also indexed on Vendor.canonical_name + Product.description
+  property: "embedding"
+  dimensions: 768          # nomic-embed-text-v1.5
+  similarity: "cosine"
+  additional_indexes:
+    - node_label: Vendor
+      property: embedding
+    - node_label: Product
+      property: embedding
+
+# ─────────────────────────────────────────────────────────────
+# EXTRACTION SCOPE
+# ─────────────────────────────────────────────────────────────
+extraction:
+  extractable_node_types:
+    - Vendor
+    - PurchaseOrder
+    - GoodsReceipt
+    - Invoice
+    - Product
+    - LineItem
+  non_extractable_node_types:
+    - Discrepancy  # system-generated only
+  extractable_edge_types:
+    - ISSUED
+    - HAS_LINE
+    - FOR_PRODUCT
+    - RECEIPT_FOR
+    - BILLS
+  non_extractable_edge_types:
+    - FLAGGED      # system-generated only

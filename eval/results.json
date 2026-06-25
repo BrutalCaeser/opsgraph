@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-05-21T09:54:36.377286",
+  "layers": {
+    "routing": {
+      "accuracy": 1.0,
+      "correct": 13,
+      "total": 13,
+      "errors": []
+    },
+    "discrepancy": {
+      "precision": 0.9412,
+      "recall": 1.0,
+      "f1": 0.9697,
+      "true_positives": 32,
+      "false_positives": 2,
+      "false_negatives": 0,
+      "seeded_pairs": 32,
+      "detected_pairs": 34,
+      "raw_detected_events": 38,
+      "false_negatives_detail": [],
+      "false_positives_detail": [
+        {
+          "invoice": "INV-2024-0008",
+          "unexpected_type": "price_mismatch"
+        },
+        {
+          "invoice": "INV-2024-0036",
+          "unexpected_type": "price_mismatch"
+        }
+      ]
+    },
+    "entity_resolution": {
+      "precision": 0.9454545454545454,
+      "recall": 0.6666666666666666,
+      "f1": 0.7819548872180451,
+      "errors": [
+        {
+          "alias": "Franklin Precision",
+          "predicted": "OMEGA PRECISION ENGINEERING",
+          "predicted_normalized": "Omega Precision Engineering",
+          "true": "Franklin Precision Parts"
+        },
+        {
+          "alias": "Franklin Prec. Parts",
+          "predicted": "OMEGA PRECISION ENGINEERING",
+          "predicted_normalized": "Omega Precision Engineering",
+          "true": "Franklin Precision Parts"
+        },
+        {
+          "alias": "FRANKLIN PRECISION PARTS",
+          "predicted": "OMEGA PRECISION ENGINEERING",
+          "predicted_normalized": "Omega Precision Engineering",
+          "true": "Franklin Precision Parts"
+        }
+      ]
+    },
+    "template_queries": {
+      "all_ok": true,
+      "templates": {
+        "invoices_without_grn": {
+          "status": "ok",
+          "row_count": 7
+        },
+        "price_mismatches": {
+          "status": "ok",
+          "row_count": 11
+        },
+        "quantity_mismatches": {
+          "status": "ok",
+          "row_count": 4
+        },
+        "billed_before_received": {
+          "status": "ok",
+          "row_count": 13
+        },
+        "duplicate_invoices": {
+          "status": "ok",
+          "row_count": 3
+        },
+        "vendor_po_summary": {
+          "status": "ok",
+          "row_count": 18
+        },
+        "discrepancies_summary": {
+          "status": "ok",
+          "row_count": 38
+        }
+      }
+    }
+  }
+}

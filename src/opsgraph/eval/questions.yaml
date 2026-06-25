@@ -1,0 +1,101 @@
+# Evaluation question set for OpsGraph
+# Each question has:
+#   id:            unique identifier
+#   question:      the natural-language query
+#   query_class:   correct routing label
+#   template:      (optional) the correct Cypher template name, if applicable
+#   expected_type: what the answer should contain
+#   notes:         why this question is in the eval set
+
+questions:
+
+  # ── Simple lookup ─────────────────────────────────────────────────────────
+
+  - id: SL-001
+    question: "What is the canonical name of the vendor who issued PO-2024-0001?"
+    query_class: simple_lookup
+    expected_type: vendor_name
+    notes: Single-hop lookup — vendor → PO.
+
+  - id: SL-002
+    question: "Show me the details of invoice INV-2024-0003."
+    query_class: simple_lookup
+    expected_type: invoice_properties
+    notes: Direct node fetch.
+
+  - id: SL-003
+    question: "What products are on purchase order PO-2024-0010?"
+    query_class: simple_lookup
+    expected_type: sku_list
+    notes: PO → LineItem → Product traversal.
+
+  # ── Relational ────────────────────────────────────────────────────────────
+
+  - id: RL-001
+    question: "Which invoices bill against purchase orders that have no goods receipt?"
+    query_class: relational
+    template: invoices_without_grn
+    expected_type: invoice_list
+    notes: Core three-node traversal; the canonical test for graph-vs-vector.
+
+  - id: RL-002
+    question: "Which invoices were dated before their corresponding goods receipt?"
+    query_class: relational
+    template: billed_before_received
+    expected_type: invoice_list
+    notes: Date comparison across document types.
+
+  - id: RL-003
+    question: "How many purchase orders does each vendor have? Show me the top 5."
+    query_class: relational
+    expected_type: vendor_count_table
+    notes: Aggregation query.
+
+  - id: RL-004
+    question: "Are there any invoices where the unit price is higher than the PO price?"
+    query_class: relational
+    template: price_mismatches
+    expected_type: price_mismatch_list
+    notes: Line-item comparison across document types.
+
+  - id: RL-005
+    question: "Show me invoices where the invoiced quantity exceeds the received quantity."
+    query_class: relational
+    template: quantity_mismatches
+    expected_type: quantity_mismatch_list
+    notes: Quantity comparison across Invoice and GRN.
+
+  # ── Reconciliation ────────────────────────────────────────────────────────
+
+  - id: RC-001
+    question: "Run the three-way match on PO-2024-0005."
+    query_class: reconciliation
+    expected_type: discrepancy_list
+    notes: Single-PO reconciliation — should call three_way_match_tool.
+
+  - id: RC-002
+    question: "Are there any duplicate invoices in the system?"
+    query_class: reconciliation
+    template: duplicate_invoices
+    expected_type: duplicate_pairs
+    notes: Duplicate detection — critical discrepancy type.
+
+  - id: RC-003
+    question: "Give me a full discrepancy report."
+    query_class: reconciliation
+    expected_type: discrepancy_summary
+    notes: Full-run reconciliation; should report count by type + total $ at risk.
+
+  # ── Hybrid ────────────────────────────────────────────────────────────────
+
+  - id: HY-001
+    question: "Find invoices related to hydraulic components that have billing discrepancies."
+    query_class: hybrid
+    expected_type: flagged_invoice_list
+    notes: Semantic (hydraulic components) + relational (discrepancies flagged).
+
+  - id: HY-002
+    question: "Which safety equipment orders have price mismatches?"
+    query_class: hybrid
+    expected_type: price_mismatch_list
+    notes: Semantic category (safety equipment) + structural (price mismatch rule).
